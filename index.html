@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tamagoči</title>
+<style>
+/* Farebné tokeny celej hry */
+:root{--bg:#D9E6F0;--card:#F7FAFC;--ink:#2B2340;--acc:#2E8B8B;--warn:#C4505F;--line:#B7C8D6}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;
+  padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);display:flex;justify-content:center;min-height:100vh}
+main{width:100%;max-width:420px;padding:14px 0 24px}
+[hidden]{display:none!important}
+h1{font-size:2rem;margin-bottom:6px}
+h2{font-size:1.4rem}
+p{line-height:1.4}
+.mala{font-size:.85rem;opacity:.7}
+
+/* Tlačidlá a vstupy – veľké pre dotyk na iPhone/iPad */
+button{font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:16px;min-height:60px;padding:0 14px;cursor:pointer}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4}
+button.druhe{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.nebezpecne{background:var(--warn)}
+input[type=text]{font:inherit;width:100%;min-height:56px;border-radius:14px;border:2px solid var(--line);padding:0 14px;margin:12px 0;background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* Úvod: výber zvieratka */
+#uvod{padding-top:8vh}
+#vyber{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:14px 0 4px}
+.karta{background:var(--card);color:var(--ink);border:3px solid transparent;display:grid;gap:4px;padding:12px 6px;min-height:96px}
+.karta .ik{font-size:2.2rem;line-height:1}
+.karta[aria-pressed=true]{border-color:var(--acc)}
+
+/* Hlavička hry */
+.hlav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#ozub{min-height:48px;width:48px;padding:0;font-size:1.4rem;background:var(--card);color:var(--ink)}
+
+/* Scéna so zvieratkom */
+#scena{position:relative;background:var(--card);border-radius:24px;padding:10px 10px 14px;text-align:center;overflow:hidden}
+#zobal{height:260px;display:flex;align-items:flex-end;justify-content:center;transform-origin:50% 100%}
+#zviera{width:100%;display:flex;justify-content:center;transform-origin:50% 100%;animation:dych 3s ease-in-out infinite}
+#zviera svg{width:100%;max-width:300px;height:auto}
+#zviera .emoji{font-size:9rem;line-height:1}
+#zviera img{width:60%;max-width:240px}
+#hlaska{min-height:2.6em;padding:0 8px}
+
+/* Všeobecné animácie akcií (platia pre SVG, emoji aj PNG) */
+@keyframes dych{50%{transform:scaleY(1.025)}}
+@keyframes kyv{25%{transform:rotate(-6deg) translateY(6px)}75%{transform:rotate(6deg) translateY(6px)}}
+@keyframes skok{40%{transform:translateY(-40px)}70%{transform:translateY(0)}85%{transform:translateY(-14px)}}
+@keyframes trasenie{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes priadenie{50%{transform:scale(1.05)}}
+@keyframes plava{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(-140px)}}
+#scena[data-anim=jedlo] #zviera{animation:kyv .5s ease-in-out 3}
+#scena[data-anim=hra] #zviera{animation:skok .7s ease-in-out 2}
+#scena[data-anim=umyt] #zviera{animation:trasenie .2s linear 7}
+#scena[data-anim=mazlenie] #zviera{animation:priadenie .4s ease-in-out 4}
+#scena[data-anim=vet] #zviera{animation:priadenie .6s ease-in-out 3}
+#efekty{position:absolute;inset:0;pointer-events:none}
+#efekty span{position:absolute;bottom:30%;font-size:1.7rem;opacity:0;animation:plava 1.6s ease-out both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Ukazovatele stavu */
+.staty{display:grid;gap:10px;margin:14px 0}
+.stat{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:10px;font-size:.95rem}
+.pruh{height:14px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.pruh i{display:block;height:100%;width:50%;transition:width .4s}
+
+/* Akčné tlačidlá */
+.akcie{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#bMed{grid-column:1/-1;background:var(--warn)}
+
+/* Spodné menu možností (jedlo, hry, umývanie) */
+.sheet{position:fixed;inset:0;background:rgba(43,35,64,.45);display:flex;align-items:flex-end;justify-content:center;z-index:4}
+.sheet-in{background:var(--bg);width:100%;max-width:420px;max-height:85vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 14px calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:10px}
+.moz{display:grid;grid-template-columns:44px 1fr;align-items:center;text-align:left;gap:8px;background:var(--card);color:var(--ink);min-height:68px}
+.moz .ik{font-size:1.8rem;text-align:center}
+.moz small{display:block;font-weight:400;opacity:.75}
+
+/* Nastavenia (celoobrazovkový panel) */
+.panel{position:fixed;inset:0;background:var(--bg);padding:calc(env(safe-area-inset-top) + 16px) 14px 24px;overflow:auto;z-index:5;display:flex;justify-content:center}
+.krok{width:100%;max-width:420px;display:grid;gap:12px;align-content:start}
+</style>
+</head>
+<body>
+
+<!-- Úvod: výber zvieratka a pomenovanie -->
+<main id="uvod" hidden>
+  <h1>Tamagoči</h1>
+  <p>Vyber si zvieratko:</p>
+  <div id="vyber"></div>
+  <p id="prazdne" class="mala" hidden>Žiadne zvieratko nie je pridané. Pridaj súbory do priečinka zvierata a zapíš ich do index.html.</p>
+  <input type="text" id="meno" maxlength="14" autocomplete="off" placeholder="Meno zvieratka">
+  <button id="startBtn" style="width:100%" disabled>Začať</button>
+</main>
+
+<!-- Hlavná obrazovka hry -->
+<main id="hra" hidden>
+  <div class="hlav">
+    <div><h2 id="hMeno"></h2><p class="mala" id="hVek"></p></div>
+    <button id="ozub" aria-label="Nastavenia">⚙</button>
+  </div>
+
+  <section id="scena">
+    <div id="zobal"><div id="zviera"></div></div>
+    <div id="efekty"></div>
+    <p id="hlaska" aria-live="polite"></p>
+  </section>
+
+  <section class="staty">
+    <div class="stat"><span>Sýtosť</span><div class="pruh"><i id="b-food" style="background:#E0A060"></i></div></div>
+    <div class="stat"><span>Šťastie</span><div class="pruh"><i id="b-happy" style="background:#D9707A"></i></div></div>
+    <div class="stat"><span>Energia</span><div class="pruh"><i id="b-energy" style="background:#5B7FD1"></i></div></div>
+    <div class="stat"><span>Čistota</span><div class="pruh"><i id="b-clean" style="background:#2E8B8B"></i></div></div>
+    <div class="stat"><span>Zdravie</span><div class="pruh"><i id="b-health" style="background:#5BA55B"></i></div></div>
+  </section>
+
+  <section class="akcie">
+    <button id="bFeed">Nakŕmiť</button>
+    <button id="bPlay">Hrať sa</button>
+    <button id="bWash">Umyť</button>
+    <button id="bSleep">Uspať</button>
+    <button id="bVet" class="druhe">Veterinár</button>
+    <button id="bMed" hidden>Podať liek</button>
+  </section>
+</main>
+
+<!-- Menu možností pre vybranú akciu -->
+<div id="menu" class="sheet" hidden>
+  <div class="sheet-in">
+    <h2 id="mNadpis"></h2>
+    <div id="mZoznam" style="display:grid;gap:10px"></div>
+    <button id="mZavri" class="druhe">Zavrieť</button>
+  </div>
+</div>
+
+<!-- Nastavenia: viackrokový panel (reset je schovaný za štyrmi krokmi) -->
+<div id="nast" class="panel" hidden>
+  <div class="krok" data-krok="1">
+    <h2>Nastavenia</h2>
+    <p id="nInfo"></p>
+    <button data-ide="2" class="druhe">Rozšírené</button>
+    <button id="nZavri">Zavrieť</button>
+  </div>
+  <div class="krok" data-krok="2" hidden>
+    <h2>Rozšírené</h2>
+    <p>Pokročilé možnosti hry.</p>
+    <button data-ide="3" class="druhe">Nebezpečná zóna</button>
+    <button data-ide="1">Späť</button>
+  </div>
+  <div class="krok" data-krok="3" hidden>
+    <h2>Nebezpečná zóna</h2>
+    <p>Reset natrvalo vymaže zvieratko aj celý postup.</p>
+    <button data-ide="4" class="druhe">Pokračovať k resetu</button>
+    <button data-ide="2">Späť</button>
+  </div>
+  <div class="krok" data-krok="4" hidden>
+    <h2>Potvrdenie resetu</h2>
+    <p>Na potvrdenie napíš slovo RESET.</p>
+    <input type="text" id="resetTxt" autocomplete="off" autocapitalize="characters">
+    <button id="resetBtn" class="nebezpecne" disabled>Vymazať a začať odznova</button>
+    <button data-ide="1">Zrušiť</button>
+  </div>
+</div>
+
+<!-- Register zvieratiek: súbory zvierata/*.js sa zapisujú do ZVIERATA -->
+<script>window.ZVIERATA = {};</script>
+<script src="zvierata/macka.js"></script>
+<!-- Sem pridávaj ďalšie zvieratká, napr.: <script src="zvierata/pes.js"></script> -->
+
+<!-- Jadro hry -->
+<script src="hra.js"></script>
+</body>
+</html>
